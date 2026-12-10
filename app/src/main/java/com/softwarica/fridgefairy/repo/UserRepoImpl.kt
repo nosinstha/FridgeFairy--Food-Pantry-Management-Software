@@ -156,12 +156,38 @@ class UserRepoImpl : UserRepo {
         email: String,
         callback: (Boolean, String) -> Unit
     ) {
-        auth.sendPasswordResetEmail(email)
-            .addOnCompleteListener {
-                if (it.isSuccessful) {
-                    callback(true, "Reset link sent to $email")
+        auth.sendPasswordResetEmail(email.trim())
+            .addOnCompleteListener { task ->
+
+                if (task.isSuccessful) {
+                    callback(
+                        true,
+                        "Password reset link sent to your email address."
+                    )
                 } else {
-                    callback(false, "${it.exception?.message}")
+
+                    val errorMessage = when {
+                        task.exception?.message?.contains(
+                            "network",
+                            ignoreCase = true
+                        ) == true -> {
+                            "Please check your internet connection."
+                        }
+
+                        task.exception?.message?.contains(
+                            "no user record",
+                            ignoreCase = true
+                        ) == true -> {
+                            "No account found with this email address."
+                        }
+
+                        else -> {
+                            task.exception?.localizedMessage
+                                ?: "Failed to send reset link. Please try again."
+                        }
+                    }
+
+                    callback(false, errorMessage)
                 }
             }
     }
