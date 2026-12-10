@@ -1,5 +1,6 @@
 package com.softwarica.fridgefairy.view
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -20,7 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,6 +36,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,34 +47,40 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.content.Intent
-
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.softwarica.fridgefairy.MainActivity
+import com.softwarica.fridgefairy.repo.UserRepoImpl
+import com.softwarica.fridgefairy.viewmodel.UserViewModel
+import com.softwarica.fridgefairy.viewmodel.UserViewModelFactory
 
 class LoginActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         enableEdgeToEdge()
+        val repo = UserRepoImpl()
         setContent {
-            LoginBody()
+            val viewModel: UserViewModel = viewModel(factory = UserViewModelFactory(repo))
+            LoginBody(viewModel)
         }
     }
 }
 
 @Composable
-fun LoginBody() {
+fun LoginBody(viewModel: UserViewModel) {
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
 
+    val isLoading by viewModel.loading.observeAsState(false)
     val context = LocalContext.current
 
     val orange = Color(0xFFFFA500)
@@ -85,10 +96,40 @@ fun LoginBody() {
         cursorColor = orange
     )
 
+    fun login() {
+        if (email.isBlank() || password.isBlank()) {
+            Toast.makeText(context, "Please fill in all fields", Toast.LENGTH_SHORT).show()
+            return
+        }
+        viewModel.login(email.trim(), password) { success, message ->
+            if (success) {
+                Toast.makeText(context, "Login successful", Toast.LENGTH_SHORT).show()
+                context.startActivity(
+                    Intent(context, ProfileActivity::class.java)
+                        .putExtra(ProfileActivity.EXTRA_EMAIL, email.trim())
+                )
+            } else {
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun resetPassword() {
+        if (email.isBlank()) {
+            Toast.makeText(context, "Enter your email first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        viewModel.forgetPassword(email.trim()) { _, message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(color = Color(0xFFF1F1F1)),
+            .background(Color(0xFFF1F1F1))
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 40.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -114,7 +155,6 @@ fun LoginBody() {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(1.5.dp)
-                            .padding(horizontal = 0.dp)
                             .background(brown)
                             .align(Alignment.Center)
                             .padding(bottom = 4.dp)
@@ -134,7 +174,6 @@ fun LoginBody() {
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Login card
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -160,7 +199,6 @@ fun LoginBody() {
                     modifier = Modifier.padding(top = 2.dp, bottom = 26.dp)
                 )
 
-                // Email
                 Text(
                     "Email",
                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -174,13 +212,13 @@ fun LoginBody() {
                     shape = RoundedCornerShape(4.dp),
                     colors = fieldColors,
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     placeholder = { Text("you@example.com", color = Color.Gray) },
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(19.dp))
 
-                // Password label + Forgot password
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -198,11 +236,9 @@ fun LoginBody() {
                             color = brown
                         ),
                         modifier = Modifier.clickable {
-                            Toast.makeText(
-                                context,
-                                "Forgot password clicked",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            context.startActivity(
+                                Intent(context, ForgetPasswordActivity::class.java)
+                            )
                         }
                     )
                 }
@@ -224,7 +260,6 @@ fun LoginBody() {
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Show password
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 4.dp)
@@ -245,19 +280,9 @@ fun LoginBody() {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Log in button
                 Button(
-                    onClick = {
-                        if (email.isBlank() || password.isBlank()) {
-                            Toast.makeText(
-                                context,
-                                "Please fill in all fields",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        } else {
-                            Toast.makeText(context, "Login clicked", Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    onClick = { login() },
+                    enabled = !isLoading,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = orange,
@@ -268,14 +293,13 @@ fun LoginBody() {
                         .height(48.dp)
                 ) {
                     Text(
-                        "Log in",
+                        if (isLoading) "Logging in..." else "Log in",
                         style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Create account link
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
@@ -312,8 +336,12 @@ fun LoginBody() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun LoginPreview() {
-    LoginBody()
+    val previewViewModel: UserViewModel = viewModel(
+        factory = UserViewModelFactory(FakeUserRepo())
+    )
+
+    LoginBody(viewModel = previewViewModel)
 }

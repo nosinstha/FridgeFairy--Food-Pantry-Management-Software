@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,23 +50,32 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.softwarica.fridgefairy.model.UserModel
 import com.softwarica.fridgefairy.repo.UserRepoImpl
+import com.softwarica.fridgefairy.viewmodel.UserViewModel
+import com.softwarica.fridgefairy.viewmodel.UserViewModelFactory
 
 class RegisterActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         enableEdgeToEdge()
+
+        val repo = UserRepoImpl()
+
         setContent {
-            RegistrationBody()
+            val viewModel: UserViewModel = viewModel(
+                factory = UserViewModelFactory(repo)
+            )
+
+            RegistrationBody(viewModel)
         }
     }
 }
 
 @Composable
-fun RegistrationBody() {
+fun RegistrationBody(viewModel: UserViewModel) {
 
     var name by remember { mutableStateOf("") }
     var gender by remember { mutableStateOf("") }
@@ -73,9 +83,8 @@ fun RegistrationBody() {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
-    var isLoading by remember { mutableStateOf(false) }
 
-    val repo = remember { UserRepoImpl() }
+    val isLoading by viewModel.loading.observeAsState(false)
     val context = LocalContext.current
 
     val orange = Color(0xFFFFA500)
@@ -92,6 +101,11 @@ fun RegistrationBody() {
     )
 
     val labelStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold)
+
+    fun goToLogin() {
+        context.startActivity(Intent(context, LoginActivity::class.java))
+        (context as? ComponentActivity)?.finish()
+    }
 
     fun register() {
         when {
@@ -113,8 +127,7 @@ fun RegistrationBody() {
             }
 
             else -> {
-                isLoading = true
-                repo.register(email.trim(), password) { success, message, userId ->
+                viewModel.register(email.trim(), password) { success, message, userId ->
                     if (success) {
                         val model = UserModel(
                             name = name.trim(),
@@ -122,22 +135,19 @@ fun RegistrationBody() {
                             age = age,
                             email = email.trim()
                         )
-                        repo.addUserToDatabase(userId, model) { saved, dbMessage ->
-                            isLoading = false
+                        viewModel.addUserToDatabase(userId, model) { saved, dbMessage ->
                             if (saved) {
                                 Toast.makeText(
                                     context,
                                     "Registered successfully",
                                     Toast.LENGTH_SHORT
                                 ).show()
-                                context.startActivity(Intent(context, LoginActivity::class.java))
-                                (context as? ComponentActivity)?.finish()
+                                goToLogin()
                             } else {
                                 Toast.makeText(context, dbMessage, Toast.LENGTH_SHORT).show()
                             }
                         }
                     } else {
-                        isLoading = false
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -180,7 +190,6 @@ fun RegistrationBody() {
                     modifier = Modifier.padding(top = 3.dp, bottom = 26.dp)
                 )
 
-                // Name
                 Text("Full name", style = labelStyle)
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
@@ -195,7 +204,6 @@ fun RegistrationBody() {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Gender
                 Text("Gender", style = labelStyle)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
@@ -235,13 +243,11 @@ fun RegistrationBody() {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Age
                 Text("Age", style = labelStyle)
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = age,
                     onValueChange = { input ->
-                        // digits only, max 3 characters
                         if (input.length <= 3 && input.all { it.isDigit() }) age = input
                     },
                     shape = RoundedCornerShape(4.dp),
@@ -254,7 +260,6 @@ fun RegistrationBody() {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Email
                 Text("Email", style = labelStyle)
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
@@ -270,7 +275,6 @@ fun RegistrationBody() {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Password
                 Text("Password", style = labelStyle)
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
@@ -345,19 +349,19 @@ fun RegistrationBody() {
                             fontWeight = FontWeight.Bold,
                             color = brown
                         ),
-                        modifier = Modifier.clickable {
-                            context.startActivity(Intent(context, LoginActivity::class.java))
-                            (context as? ComponentActivity)?.finish()
-                        }
+                        modifier = Modifier.clickable { goToLogin() }
                     )
                 }
             }
         }
     }
 }
-
-@Preview(showBackground = true)
+@Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun RegistrationPreview() {
-    RegistrationBody()
+    val previewViewModel: UserViewModel = viewModel(
+        factory = UserViewModelFactory(FakeUserRepo())
+    )
+
+    RegistrationBody(viewModel = previewViewModel)
 }
