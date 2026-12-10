@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "427190426032",
+    "firebase_url": "https://fridgefairy-48413-default-rtdb.firebaseio.com",
+    "project_id": "fridgefairy-48413",
+    "storage_bucket": "fridgefairy-48413.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:427190426032:android:2723b070e13584140d5e75",
+        "android_client_info": {
+          "package_name": "com.softwarica.fridgefairy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCFKzlegjEDBMsL4Y63_ij5YpmggZkXZNw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
